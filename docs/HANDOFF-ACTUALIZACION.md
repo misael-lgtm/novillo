@@ -910,3 +910,12 @@ El usuario quiere ver todos esos contactos en el tablero.
 **Diagnóstico nuevo:** `/api/auto/diagnostico?solo=productos&q=<regex>` lista productos con variantes, SKU, precio y stock.
 
 **Permisos:** la app de Tiendanube **ya puede editar productos** (crear y borrar funcionó).
+
+## §45 Fines de noviembre 2026
+
+- **Corte de Supabase (25/11):** "exceed_egress_quota" en el plan Free. El CRM y el conector no andaban. El 26/11 ya respondía. Causa probable: polling de chats cada 3 s. Solución lista: 0032_realtime + `LIVE_READY = true` (pendiente).
+- **Proyecto `cuentas-rio`** (`ttddwphmlunavnljhohm`) en la misma organización: es de la página `/rio` (gastos de un viaje familiar, PR #95/#96). No borrarlo.
+- **"Para llegar, por día"** ya no cuenta el día de hoy (`toReachPerDay`, PR #104).
+- **Revisión de notas de noviembre** con `solo=retiros&q=%5E`: 5 notas mal escritas por $ 1.064.239 y varios pedidos "KOMMO" sin marca; lista pasada a Misael.
+- **Unificación con el CRM de Juani:** ver `docs/KNOW-HOW.md` §6.
+- `docs/KNOW-HOW.md` actualizado al 30/11.
