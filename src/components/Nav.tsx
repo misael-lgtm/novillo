@@ -85,6 +85,11 @@ export function Nav({ name, isAdmin, shared }: { name: string; isAdmin: boolean;
             </Link>
             <ThemeToggle />
             {isAdmin && (
+              <Link href="/armar-objetivo" className="text-stone-500 hover:text-stone-900" title="Armar el objetivo del mes">
+                📐<span className="hidden md:inline"> Armar objetivo</span>
+              </Link>
+            )}
+            {isAdmin && (
               <Link href="/equipo" className="text-stone-500 hover:text-stone-900">
                 Equipo
               </Link>

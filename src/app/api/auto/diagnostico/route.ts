@@ -2,7 +2,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { monthStart } from "@/lib/goals";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/supabase/env";
-import { inventoryProbe, productsMatching, monthDiagnosis, pendingTransferOrders, pickupOrders, productBuyers } from "@/lib/tiendanube";
+import { inventoryProbe, monthHistory, productStock, productsMatching, monthDiagnosis, pendingTransferOrders, pickupOrders, productBuyers } from "@/lib/tiendanube";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -48,6 +48,13 @@ export async function GET(req: Request) {
       return Response.json({ error: "q inválido" }, { status: 400 });
     }
     return Response.json(await productsMatching(match), { headers: { "cache-control": "no-store" } });
+  }
+  // Lo vendido en un mes por canal y producto (lo que usa /armar-objetivo): ?solo=historia&mes=2025-12
+  if (u.get("solo") === "historia") {
+    if (!/^\d{4}-\d{2}$/.test(u.get("mes") ?? "")) return Response.json({ error: "falta mes" }, { status: 400 });
+    const r = await monthHistory(`${u.get("mes")}-01`);
+    const stock = u.get("stock") ? Object.fromEntries([...((await productStock()) ?? new Map())].slice(0, 30)) : undefined;
+    return Response.json({ ...r, stock }, { headers: { "cache-control": "no-store" } });
   }
   if (u.get("solo") === "depositos") return Response.json(await inventoryProbe(), { headers: { "cache-control": "no-store" } });
   // Liviano: solo las transferencias sin confirmar de los últimos 30 días.
