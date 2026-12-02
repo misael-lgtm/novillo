@@ -103,7 +103,7 @@ export function LocalExchanges({
     if (syncing) return;
     if (!force && lastScan && Date.now() - Date.parse(lastScan) < FRESH_MS) return;
     setSyncError(null);
-    setSyncing(lastScan ? "Buscando cambios nuevos en Tiendanube…" : "Trayendo los cambios desde octubre (la primera vez tarda un poco)…");
+    setSyncing(lastScan ? "Buscando cambios nuevos en Tiendanube…" : "Buscando cambios en Tiendanube…");
     let added = 0;
     try {
       for (let i = 0; i < 15; i++) {

@@ -43,18 +43,22 @@ describe("exchangeOf: qué pedidos son cambios de un local", () => {
 });
 
 describe("nextWindow: de a tramos, sin que ninguna llamada tarde demasiado", () => {
-  const now = Date.parse("2026-12-01T18:00:00Z");
-  it("la primera vez arranca en octubre, de a 10 días", () => {
-    const w = nextWindow(null, now);
-    expect(w.from).toBe(Date.parse(SCAN_FROM));
+  it("la primera vez arranca el 2/12, de a 10 días", () => {
+    const w = nextWindow(null, Date.parse("2026-12-30T18:00:00Z"));
+    expect(new Date(w.from).toISOString()).toBe("2026-12-02T03:00:00.000Z");
     expect(w.to - w.from).toBe(10 * 86_400_000);
     expect(w.done).toBe(false);
   });
   it("después retoma 3 días antes de donde quedó y termina en ahora", () => {
-    const w = nextWindow("2026-11-30T18:00:00Z", now);
-    expect(new Date(w.from).toISOString()).toBe("2026-11-27T18:00:00.000Z");
-    expect(w.to).toBe(now);
+    const later = Date.parse("2026-12-20T18:00:00Z");
+    const w = nextWindow("2026-12-15T18:00:00Z", later);
+    expect(new Date(w.from).toISOString()).toBe("2026-12-12T18:00:00.000Z");
+    expect(w.to).toBe(later);
     expect(w.done).toBe(true);
+  });
+  it("nunca mira antes del 2/12, aunque retome 3 días antes", () => {
+    const w = nextWindow("2026-12-02T15:00:00Z", Date.parse("2026-12-02T18:00:00Z"));
+    expect(w.from).toBe(Date.parse(SCAN_FROM));
   });
 });
 
