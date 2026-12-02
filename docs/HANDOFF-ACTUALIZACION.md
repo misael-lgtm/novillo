@@ -919,3 +919,20 @@ El usuario quiere ver todos esos contactos en el tablero.
 - **Revisión de notas de noviembre** con `solo=retiros&q=%5E`: 5 notas mal escritas por $ 1.064.239 y varios pedidos "KOMMO" sin marca; lista pasada a Misael.
 - **Unificación con el CRM de Juani:** ver `docs/KNOW-HOW.md` §6.
 - `docs/KNOW-HOW.md` actualizado al 30/11.
+
+## §46 (1/12): Cambios en los locales → `/locales/cambios`
+
+**El problema:** en un cambio, los chicos hacen una orden del PDV con lo que se lleva el cliente (eso baja el stock del local) y anotan lo que dejó solo en la nota ("local/cambio/g orden 52057 dejo camisa habano en L"). Lo que dejó **nunca volvía a sumar**: entre el 17/10 y el 30/11 hubo unas 57 órdenes así.
+
+**Cómo anda (sin cambiarles la forma de trabajar):**
+- Al abrir la pantalla, el CRM revisa los pedidos de Tiendanube y guarda los de los locales con "cambi" en la nota, no cancelados (`exchangeOf` en `src/lib/cambios.ts`; el local sale de `localOf()` y, si la nota no lo dice, de la location del retiro). La primera vez arranca el 1/10 y va de a 10 días; después solo mira desde 3 días antes de la última revisión. Si se revisó hace menos de 5 minutos, no vuelve a mirar (el botón "Buscar nuevas" sí). Hasta dónde se revisó: `local_exchange_sync`.
+- **Por identificar:** el vendedor toca la orden, busca la prenda que dejó (si la frase no trae nada, busca palabra por palabra: "honey blanco" → Honey) y elige el talle. O la **cierra** con un motivo si no suma stock (descuento por falla, no era un cambio…).
+- **Ingresos para Ecomm-App:** lo identificado, por local, con Excel (`/api/cambios/ingresos?local=`, CSV con `;`) y "✓ Cargado, cerrar" por fila o todo junto. El stock lo maneja Ecomm-App, que lo sincroniza con Tiendanube: por eso no se escribe en TN. Misael tiene "API Pública" en Ecomm-App pero todavía no tiene acceso: con eso este paso se puede automatizar.
+- **Historial:** identificadas y cerradas. Se puede **reabrir** mientras nada se haya cargado en Ecomm-App (los ingresos se anulan con `voided_at`, no se borran).
+- Lo que se llevó el cliente no se toca nunca (ya lo descontó la orden). Depósito México no entra.
+
+**Base:** migración `0033_cambios_locales.sql`: `local_exchanges`, `local_exchange_items`, `local_exchange_sync`, funciones `identify_local_exchange` y `reopen_local_exchange` (los mensajes de error salen de ahí, código P0001). Test: `supabase/tests/cambios_test.sql` (lo corre `run.sh`).
+
+**Ojo con `run.sh`:** ya fallaba antes de esto en un Postgres local porque 0029/0030 usan `cron.job` (pg_cron). Para probar, correr las migraciones salteando esas.
+
+**Acceso:** botón "🔄 Cambios" en `/locales`, con la cantidad por identificar.
