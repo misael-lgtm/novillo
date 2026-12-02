@@ -919,3 +919,16 @@ El usuario quiere ver todos esos contactos en el tablero.
 - **Revisión de notas de noviembre** con `solo=retiros&q=%5E`: 5 notas mal escritas por $ 1.064.239 y varios pedidos "KOMMO" sin marca; lista pasada a Misael.
 - **Unificación con el CRM de Juani:** ver `docs/KNOW-HOW.md` §6.
 - `docs/KNOW-HOW.md` actualizado al 30/11.
+
+## §46 Armar objetivo (/armar-objetivo, solo admin)
+
+- **Pedido:** que el objetivo tenga en cuenta inflación interanual, en dólares, intermensual, intermensual anualizada, contra el mes anterior; presupuesto de pauta off; gasto fijo de los locales; época del año (fechas especiales); producto estrella; composición de la venta por producto con stock real; ticket promedio (packs); cambio de estación.
+- **Pantalla** `src/app/(app)/armar-objetivo/page.tsx` (link "📐 Armar objetivo" arriba, solo admin). Cuentas puras en `src/lib/plan.ts` (tests en `plan.test.ts`).
+  - Inflación (INDEC) y dólar blue de `api.argentinadatos.com` (se lee desde Vercel; el contenedor no llega, probar con pg_net). Inflación en dólares = (1+inflación)/(1+suba del blue) − 1.
+  - Fechas especiales y cambios de estación: `fechasDelMes()` (Día de la Madre/Padre/Niño = 3er domingo, Black Friday = último viernes de noviembre, etc.).
+  - Historia por canal y producto: `monthHistory(mes)` en `tiendanube.ts` (pedidos creados desde 10 días antes, pagados dentro del mes). Canales: off (`off/…`), palermo/guemes (`local/…`), `localSinMarca` (origen `pos` sin nota, se reparte entre los locales) y web (no entra). Se guarda en `month_history` (meses cerrados, una sola vez).
+  - Stock: `productStock()` (suma de variantes; null = sin límite).
+  - Sugerido por canal = promedio de (mismo mes del año pasado × (1+interanual)) y (último mes cerrado × (1+inflación esperada)^k × estacionalidad del año pasado) × (1+crecer real) × ajustes. Ticket = el del último mes × inflación; ventas = objetivo / ticket. Punto de equilibrio = gasto fijo (o pauta, en off) / margen.
+  - Lo que carga el admin: tabla `goal_plans(month, inputs jsonb)`. "Usar este objetivo" (`applyPlan`) pisa `monthly_goals` equipo (off) y `local_goals` del local entero (seller '').
+- Migración `0033_armar_objetivo` (aplicada).
+- Diagnóstico: `/api/auto/diagnostico?solo=historia&mes=2025-12[&stock=1]`.

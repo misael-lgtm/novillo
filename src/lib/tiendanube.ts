@@ -736,3 +736,108 @@ export async function productsMatching(match: RegExp) {
   }
   return { products: out };
 }
+
+// ── Historia de un mes y stock, para armar el objetivo (/armar-objetivo) ──
+
+/** Un canal de venta en un mes: facturación, cantidad de ventas y prendas. */
+export type ChannelTally = { total: number; ventas: number; unidades: number };
+export type MonthHistory = {
+  month: string;
+  /** off = "off/Nombre"; palermo/guemes = "local/…"; localSinMarca = punto de venta sin nota de local; web = el resto. */
+  canales: Record<"off" | "palermo" | "guemes" | "localSinMarca" | "web", ChannelTally>;
+  /** Por producto (todas las ventas): facturación y prendas. */
+  productos: { nombre: string; total: number; unidades: number }[];
+  leidos: number;
+};
+
+const emptyTally = (): ChannelTally => ({ total: 0, ventas: 0, unidades: 0 });
+
+/**
+ * Todas las ventas pagadas de un mes, por canal y por producto (para comparar contra el año pasado).
+ * Toma los pedidos creados desde 10 días antes del mes hasta fin de mes y cuenta los pagados dentro del mes.
+ */
+export async function monthHistory(month: string): Promise<{ ok: true; data: MonthHistory } | { ok: false; error: string } | null> {
+  if (!isConnected()) return null;
+  const [y, m] = month.split("-").map(Number);
+  const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+  const from = new Date(`${month.slice(0, 7)}-01T00:00:00-03:00`).getTime();
+  const to = new Date(`${next}T00:00:00-03:00`).getTime();
+  const canales: MonthHistory["canales"] = { off: emptyTally(), palermo: emptyTally(), guemes: emptyTally(), localSinMarca: emptyTally(), web: emptyTally() };
+  const prods = new Map<string, { nombre: string; total: number; unidades: number }>();
+  let leidos = 0;
+  const fetchPage = async (page: number) => {
+    const url = new URL(`${API}/${tiendanube.storeId}/orders`);
+    url.search = new URLSearchParams({
+      created_at_min: new Date(from - 10 * 86400000).toISOString(),
+      created_at_max: new Date(to - 1).toISOString(),
+      status: "any",
+      per_page: "200",
+      page: String(page),
+      fields: "id,total,status,payment_status,storefront,created_at,paid_at,owner_note,note,products",
+    }).toString();
+    const res = await fetch(url, { headers: { Authentication: `bearer ${tiendanube.token}`, "User-Agent": UA }, cache: "no-store" });
+    if (res.status === 404) return [];
+    if (!res.ok) throw new Error(`Tiendanube respondió ${res.status}`);
+    return (await res.json()) as (TnOrder & { products?: { name?: unknown; quantity?: number | string; price?: string | number }[] })[];
+  };
+  try {
+    // De a 4 páginas en paralelo (un mes grande son ~10 páginas).
+    for (let start = 1, done = false; !done && start <= 60; start += 4) {
+      const pages = await Promise.all([0, 1, 2, 3].map((i) => fetchPage(start + i)));
+      for (const orders of pages) {
+        if (orders.length < 200) done = true;
+        leidos += orders.length;
+        for (const o of orders) {
+          const paid = ["paid", "partially_refunded", "partially_paid"].includes(o.payment_status) && o.status !== "cancelled";
+          const t = Date.parse(o.paid_at || o.created_at || "");
+          const total = Number(o.total) || 0;
+          if (!paid || !(t >= from && t < to) || total <= 0) continue;
+          const text = noteText(o);
+          const unidades = (o.products ?? []).reduce((s, p) => s + (Number(p.quantity) || 1), 0);
+          const loc = localOf(text);
+          const canal = OFF_MARK.test(text) ? "off" : loc ? loc.local : o.storefront === "pos" ? "localSinMarca" : "web";
+          const c = canales[canal];
+          c.total += total;
+          c.ventas += 1;
+          c.unidades += unidades;
+          for (const p of o.products ?? []) {
+            const nombre = textOf(p.name).trim() || "Producto";
+            const key = nombre.toLowerCase();
+            const q = Number(p.quantity) || 1;
+            const x = prods.get(key) ?? prods.set(key, { nombre, total: 0, unidades: 0 }).get(key)!;
+            x.unidades += q;
+            x.total += (Number(p.price) || 0) * q;
+          }
+        }
+      }
+    }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Tiendanube no respondió" };
+  }
+  const productos = [...prods.values()].sort((a, b) => b.total - a.total).slice(0, 60);
+  return { ok: true, data: { month: month.slice(0, 7) + "-01", canales, productos, leidos } };
+}
+
+/** Stock actual por producto (suma de sus variantes; null = sin límite). */
+export async function productStock(): Promise<Map<string, number | null> | null> {
+  if (!isConnected()) return null;
+  const out = new Map<string, number | null>();
+  for (let page = 1; page <= 20; page++) {
+    const url = new URL(`${API}/${tiendanube.storeId}/products`);
+    url.search = new URLSearchParams({ per_page: "200", page: String(page), fields: "id,name,variants" }).toString();
+    const res = await fetch(url, { headers: { Authentication: `bearer ${tiendanube.token}`, "User-Agent": UA }, next: { revalidate: 1800 } });
+    if (res.status === 404) break;
+    if (!res.ok) return out.size ? out : null;
+    const list = (await res.json()) as { name?: unknown; variants?: { stock?: number | string | null }[] }[];
+    for (const p of list) {
+      const key = textOf(p.name).trim().toLowerCase();
+      if (!key) continue;
+      const vs = p.variants ?? [];
+      const stock = vs.some((v) => v.stock === null || v.stock === undefined) ? null : vs.reduce((s, v) => s + Math.max(0, Number(v.stock) || 0), 0);
+      const prev = out.get(key);
+      out.set(key, prev === null || stock === null ? null : (prev ?? 0) + stock);
+    }
+    if (list.length < 200) break;
+  }
+  return out;
+}
