@@ -11,8 +11,8 @@ import type { LocalId } from "./locales";
 const API = process.env.TIENDANUBE_API_URL?.trim() || "https://api.tiendanube.com/v1";
 const UA = "Wayfarer CRM (https://wayfarer-crm.vercel.app)";
 
-/** Desde cuándo se buscan cambios la primera vez. */
-export const SCAN_FROM = "2026-10-01T00:00:00-03:00";
+/** Desde cuándo se toman los cambios (Misael, 2/12/2026: "a partir de hoy"). Nunca se mira antes de esto. */
+export const SCAN_FROM = "2026-12-02T00:00:00-03:00";
 /** Cada pasada revisa como mucho estos días de pedidos (así ninguna llamada tarda demasiado). */
 const WINDOW_DAYS = 10;
 /** Se vuelve a mirar desde unos días antes, por si la nota de cambio se agregó después de crear la orden. */
@@ -66,7 +66,8 @@ export function exchangeOf(o: TnExchangeOrder): ExchangeRow | null {
 
 /** El tramo de pedidos a revisar en esta pasada, según hasta dónde se revisó antes. */
 export function nextWindow(scannedTo: string | null, now = Date.now()): { from: number; to: number; done: boolean } {
-  const from = scannedTo ? Date.parse(scannedTo) - OVERLAP_DAYS * DAY : Date.parse(SCAN_FROM);
+  const start = Date.parse(SCAN_FROM);
+  const from = scannedTo ? Math.max(start, Date.parse(scannedTo) - OVERLAP_DAYS * DAY) : start;
   const to = Math.min(from + WINDOW_DAYS * DAY, now);
   return { from, to, done: to >= now };
 }
