@@ -5,6 +5,7 @@ import { getTeam, requireMember } from "@/lib/session";
 import { LocalGoalEditor } from "@/components/LocalGoalEditor";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { CopyLocalGoals } from "@/components/CopyLocalGoals";
+import Link from "next/link";
 
 export const metadata = { title: "Locales" };
 
@@ -169,10 +170,12 @@ export default async function LocalesPage({ searchParams }: { searchParams: Prom
   const month = mes && /^\d{4}-\d{2}$/.test(mes) ? `${mes}-01` : monthStart(today);
   const [py, pm] = month.split("-").map(Number);
   const prevMonth = pm === 1 ? `${py - 1}-12-01` : `${py}-${String(pm - 1).padStart(2, "0")}-01`;
-  const [team, store, { data: goals }] = await Promise.all([
+  const [team, store, { data: goals }, { count: exchangesPending }] = await Promise.all([
     getTeam(),
     getStoreSales(supabase, month),
     supabase.from("local_goals").select("local, seller, sales_count, avg_ticket").eq("month", month).returns<LocalGoal[]>(),
+    // Cambios de los locales con lo que dejó el cliente sin identificar (si la tabla todavía no existe, no muestra número).
+    supabase.from("local_exchanges").select("order_id", { count: "exact", head: true }).eq("status", "pendiente"),
   ]);
   const locals = summarizeLocals(store?.ok ? (store.local ?? []) : [], team, goals ?? []);
   const isCurrent = month === monthStart(today);
@@ -190,6 +193,9 @@ export default async function LocalesPage({ searchParams }: { searchParams: Prom
             {isCurrent ? ` · ${daysLeft === 1 ? "último día" : `faltan ${daysLeft} días`}` : ""}.
           </p>
         </div>
+        <Link href="/locales/cambios" className="btn-secondary py-2">
+          🔄 Cambios{exchangesPending ? ` · ${exchangesPending} por identificar` : ""}
+        </Link>
         <form className="flex items-center gap-2">
           <input type="month" name="mes" defaultValue={month.slice(0, 7)} className="input w-auto py-2" aria-label="Mes" />
           <button className="btn-secondary py-2">Ver</button>
