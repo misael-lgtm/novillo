@@ -7,6 +7,7 @@ create table if not exists public.live_ping (
   at    timestamptz not null default now()
 );
 alter table public.live_ping enable row level security;
+drop policy if exists live_ping_read on public.live_ping;
 create policy live_ping_read on public.live_ping for select to authenticated using ((select public.is_team_member()));
 insert into public.live_ping (topic) values ('ventas') on conflict do nothing;
 
