@@ -27,7 +27,7 @@ import { createClient } from "@/lib/supabase/client";
 import { onLive } from "@/lib/live";
 
 /** Se recarga cuando llega algo nuevo (aviso en vivo de la base) y, por las dudas, cada 30 s (sin pisarse: si la anterior no volvió, espera). */
-function usePoll(fn: () => Promise<unknown>, deps: unknown[]) {
+function usePoll(fn: () => Promise<unknown>, deps: unknown[], everyMs = 15_000) {
   useEffect(() => {
     let busy = false;
     const run = () => {
@@ -38,7 +38,7 @@ function usePoll(fn: () => Promise<unknown>, deps: unknown[]) {
         .finally(() => (busy = false));
     };
     run();
-    return onLive(["wa_messages", "wa_chats", "wa_chat_labels"], run, 30_000, 3_000);
+    return onLive(["wa_messages", "wa_chats", "wa_chat_labels"], run, 30_000, everyMs);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 }
@@ -311,7 +311,7 @@ export function WaInbox({
     setChats(r.chats);
     setLabels(r.labels);
   }, [line, q, filter]);
-  usePoll(load, [load]);
+  usePoll(load, [load], 15_000); // lista de chats
 
   if (!state) return <div className="card p-6 text-center text-sm text-stone-500">Cargando…</div>;
 
@@ -642,7 +642,7 @@ function Conversation({
     setMsgs(await getJson<WaMessage[]>(`/api/wa/mensajes?${new URLSearchParams({ line, jid: chat.jid })}`));
     setLoaded(true);
   }, [line, chat.jid]);
-  usePoll(load, [load]);
+  usePoll(load, [load], 5_000); // conversación abierta
   // Si el chat tiene pocos mensajes, pedir los anteriores solo (una vez por chat en esta pestaña).
   useEffect(() => {
     if (!loaded || msgs.length >= 30 || askedHistory) return;
@@ -1177,7 +1177,7 @@ function AdCounter({ line }: { line: string }) {
         .then((r) => alive && setStats(r))
         .catch(() => {});
     load();
-    const stop = onLive(["wa_chats"], load, 5 * 60_000, 60_000);
+    const stop = onLive(["wa_chats"], load, 5 * 60_000, 5 * 60_000);
     return () => {
       alive = false;
       stop();
