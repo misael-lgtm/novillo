@@ -32,7 +32,8 @@ export type TnSale = {
 };
 
 /** Así marcan los chicos sus ventas en Tiendanube: "OFF/Mariano", "OFF / Fabricio", "off-Bruno"… */
-const OFF_MARK = /\bOFF\s*[\/|\-]\s*([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)/i;
+// También acepta los errores típicos: "of/", "0ff/", "offf/".
+const OFF_MARK = /\b(?:of{1,3}|0f{1,2})\s*[\/|\-]\s*([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)/i;
 
 /** Venta de un local: en la nota dicen "local/Fabricio/Guemes/point mp". */
 export type TnLocalSale = { id: number; number: number | null; total: number; local: "palermo" | "guemes"; seller: string | null; date: string };
@@ -42,15 +43,17 @@ const LOCAL_WORDS = /^(local|cambio|cambios|p|g|palermo|g[uü]emes|eft|efectivo|
  * "local/fabricio/guemes", "Local/Palermo/Luana/deb", "Local/Styven/Cambio/Palermo", "Local/P/Cambio/Luana" (P = Palermo, G = Güemes).
  */
 export function localOf(note: string): { local: "palermo" | "guemes"; seller: string | null } | null {
-  const m = note.match(/\blocal\s*\/([^\n·]*)/i);
+  // "local/" y sus errores típicos: "loca/", "locla/", "lcal/", "locall/".
+  const m = note.match(/\b(?:loca?l{0,2}|locla|lcal)\s*\/([^\n·]*)/i);
   if (!m) return null;
   const parts = m[1].split("/").map((x) => x.trim()).filter(Boolean).slice(0, 4);
   let local: "palermo" | "guemes" | null = null;
   let seller: string | null = null;
   for (const raw of parts) {
     const w = raw.split(/\s+/)[0];
-    if (!local && /^(palermo|p)$/i.test(w)) local = "palermo";
-    else if (!local && /^(g[uü]emes|g)$/i.test(w)) local = "guemes";
+    // Con los errores típicos: "plermo", "palemro", "palermo." / "gumes", "guermes", "gemes", "guemez".
+    if (!local && /^(p|pa?l?e?r?m?r?o\.?|pal[a-z]*|pler[a-z]*)$/i.test(w) && /^p/i.test(w) && (w.length === 1 || w.length >= 5)) local = "palermo";
+    else if (!local && /^(g|g[uü]?e?r?m?e?[sz]\.?)$/i.test(w) && (w.length === 1 || w.length >= 4)) local = "guemes";
     else if (!seller && /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{3,20}$/.test(w) && !LOCAL_WORDS.test(w)) seller = w;
   }
   return local ? { local, seller } : null;

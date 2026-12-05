@@ -1,17 +1,25 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { todayAR } from "./rules";
-import { storeSalesForMonth, type StoreSales, type TnSale } from "./tiendanube";
+import { storeSalesForMonth, type StoreSales, type TnLocalSale, type TnSale } from "./tiendanube";
 import type { TeamMember } from "./types";
 
 export const TEAM_SCOPE = "equipo";
 
 /**
- * Ventas del mes de la tienda: las que guardó el reloj en la base (cada 5 min) si son de hace menos de 15 minutos;
- * si no hay (o el reloj se frenó), se le pregunta a Tiendanube.
+ * Ventas del mes de la tienda: las que guardó el reloj en la base (cada 5 min). Se traen solo las partes que usan
+ * los objetivos (off y locales), no el detalle de revisión, para no mover datos de más desde la base.
+ * Si no hay o tienen más de 2 horas (el reloj se frenó), se le pregunta a Tiendanube.
  */
 export async function getStoreSales(supabase: SupabaseClient, month: string): Promise<StoreSales | null> {
-  const { data } = await supabase.from("store_sales_snapshot").select("data, updated_at").eq("month", month).maybeSingle();
-  if (data && Date.now() - Date.parse(data.updated_at as string) < 15 * 60_000) return data.data as StoreSales;
+  const { data } = await supabase
+    .from("store_sales_snapshot")
+    .select("ok:data->ok, off:data->off, local:data->local, error:data->error, updated_at")
+    .eq("month", month)
+    .maybeSingle<{ ok: boolean | null; off: TnSale[] | null; local: TnLocalSale[] | null; error: string | null; updated_at: string }>();
+  if (data && Date.now() - Date.parse(data.updated_at) < 2 * 60 * 60_000) {
+    if (data.ok === false) return { ok: false, error: data.error ?? "Tiendanube no respondió" };
+    return { ok: true, off: data.off ?? [], local: data.local ?? [], byOrigin: {}, checks: [], read: 0 };
+  }
   return storeSalesForMonth(month);
 }
 
