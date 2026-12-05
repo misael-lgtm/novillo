@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/client";
  * true cuando en la base están activados los avisos en vivo de estas tablas (migración 0032_realtime).
  * Mientras sea false, se sigue preguntando seguido (como antes), así nada anda más lento.
  */
-export const LIVE_READY = false;
+export const LIVE_READY = true;
 
 type Topic = "wa_messages" | "wa_chats" | "wa_chat_labels" | "live_ping";
 const listeners = new Map<Topic, Set<() => void>>();
