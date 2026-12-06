@@ -19,6 +19,7 @@ import makeWASocket, {
   DisconnectReason,
   downloadMediaMessage,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   proto,
   useMultiFileAuthState,
 } from "baileys";
@@ -27,6 +28,13 @@ import pino from "pino";
 import { chatJid, mediaOf, nameOf, normalizeJid, phoneOf, statusOf, toRow } from "./mensajes.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+const BAILEYS_VERSION = (() => {
+  try {
+    return JSON.parse(readFileSync(join(HERE, "node_modules", "baileys", "package.json"), "utf8")).version;
+  } catch {
+    return "?";
+  }
+})();
 
 // ── Configuración (.env al lado de este archivo) ──────────────
 function loadEnv() {
@@ -318,9 +326,10 @@ const sockets = new Map();
 
 async function startLine(line) {
   const { state, saveCreds } = await useMultiFileAuthState(join(SESSIONS, line));
-  const { version } = await fetchLatestBaileysVersion().catch(() => ({
-    version: undefined,
-  }));
+  // La versión de WhatsApp Web de hoy (si WhatsApp la cambia y usamos una vieja, no deja conectar).
+  const web = await fetchLatestWaWebVersion().catch(() => null);
+  const { version } = web?.isLatest ? web : await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+  await setLine(line, { info: `baileys ${BAILEYS_VERSION} · wa ${version?.join(".") ?? "por defecto"}${web?.isLatest ? " (web)" : ""}` });
   const sock = makeWASocket({
     auth: state,
     version,
@@ -339,6 +348,7 @@ async function startLine(line) {
     }
     if (connection === "connecting") await setLine(line, { status: "conectando" });
     if (connection === "open") {
+      await setLine(line, { last_error: null });
       const phone = sock.user?.id ? sock.user.id.split(":")[0].split("@")[0] : null;
       log(line, "conectado", phone ?? "");
       await setLine(line, { status: "conectado", qr: null, phone });
@@ -353,6 +363,7 @@ async function startLine(line) {
     if (connection === "close") {
       sockets.delete(line);
       const code = lastDisconnect?.error?.output?.statusCode;
+      await setLine(line, { last_error: `${new Date().toISOString()} ${code ?? ""} ${lastDisconnect?.error?.message ?? ""}`.slice(0, 300) });
       if (code === DisconnectReason.loggedOut) {
         log(line, "se desvinculó: se va a pedir un QR nuevo");
         rmSync(join(SESSIONS, line), { recursive: true, force: true });
