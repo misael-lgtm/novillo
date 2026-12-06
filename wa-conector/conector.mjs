@@ -435,7 +435,8 @@ async function tick() {
         if (p.jid.endsWith("@s.whatsapp.net")) {
           const { count } = await db.from("wa_chats").select("jid", { count: "exact", head: true }).eq("line", p.line).eq("jid", p.jid);
           if (!count) {
-            const [found] = await sock.onWhatsApp(p.jid.split("@")[0]).catch(() => [null]);
+            const res = await sock.onWhatsApp(p.jid.split("@")[0]).catch(() => null);
+            const found = Array.isArray(res) ? res[0] : null;
             if (found && !found.exists) throw new Error("Ese número no tiene WhatsApp");
           }
         }
@@ -488,6 +489,8 @@ async function tick() {
         });
       } catch (e) {
         log(p.line, "no se pudo mandar:", e.message);
+        // Se cortó la conexión con WhatsApp: queda en la cola y sale cuando se reconecta.
+        if (/Connection Closed|Connection Terminated|Timed Out/i.test(String(e.message))) continue;
         await db
           .from("wa_outbox")
           .update({ error: String(e.message).slice(0, 300) })
