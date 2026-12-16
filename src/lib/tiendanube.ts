@@ -749,3 +749,25 @@ export async function productsMatching(match: RegExp) {
   }
   return { products: out };
 }
+
+/** Diagnóstico: cómo guarda Tiendanube el pago de un pedido (por número). Sin datos personales. */
+export async function orderPaymentProbe(number: number) {
+  if (!isConnected()) return null;
+  const url = new URL(`${API}/${tiendanube.storeId}/orders`);
+  url.search = new URLSearchParams({ q: String(number), per_page: "5" }).toString();
+  const res = await fetch(url, { headers: { Authentication: `bearer ${tiendanube.token}`, "User-Agent": UA }, cache: "no-store" });
+  if (!res.ok) return { error: `Tiendanube respondió ${res.status}` };
+  const list = (await res.json()) as Record<string, unknown>[];
+  return list.map((o) => ({
+    number: o.number,
+    created_at: o.created_at,
+    status: o.status,
+    payment_status: o.payment_status,
+    gateway: o.gateway,
+    gateway_id: o.gateway_id,
+    gateway_name: o.gateway_name,
+    gateway_link: o.gateway_link,
+    payment_details: o.payment_details,
+    total: o.total,
+  }));
+}

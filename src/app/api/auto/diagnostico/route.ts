@@ -2,7 +2,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { monthStart } from "@/lib/goals";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/supabase/env";
-import { inventoryProbe, productsMatching, monthDiagnosis, pendingTransferOrders, pickupOrders, productBuyers } from "@/lib/tiendanube";
+import { orderPaymentProbe, inventoryProbe, productsMatching, monthDiagnosis, pendingTransferOrders, pickupOrders, productBuyers } from "@/lib/tiendanube";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -49,6 +49,7 @@ export async function GET(req: Request) {
     }
     return Response.json(await productsMatching(match), { headers: { "cache-control": "no-store" } });
   }
+  if (u.get("solo") === "pago") return Response.json(await orderPaymentProbe(Number(u.get("n"))), { headers: { "cache-control": "no-store" } });
   if (u.get("solo") === "depositos") return Response.json(await inventoryProbe(), { headers: { "cache-control": "no-store" } });
   // Liviano: solo las transferencias sin confirmar de los últimos 30 días.
   if (u.get("solo") === "transferencias") {
