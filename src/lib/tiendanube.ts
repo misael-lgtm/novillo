@@ -475,7 +475,8 @@ export type TnPendingTransfer = {
 /** Medio de pago personalizado "A convenir" (se arregla el pago por WhatsApp). */
 export function isConvenirOrder(o: { gateway?: unknown; gateway_name?: unknown; payment_details?: { method?: unknown } | null }): boolean {
   const text = [o.gateway_name, o.payment_details?.method, o.gateway].filter((x) => typeof x === "string").join(" ");
-  return /convenir|personalizado/i.test(text);
+  // En los pedidos aparece con el nombre del medio de pago: "NACION 30% OFF Y HASTA 12 CUOTAS…", "A convenir"…
+  return !isTransferOrder(o) && /convenir|personalizado|naci[oó]n|m[aá]s\s*pagos/i.test(text);
 }
 
 /** Así aparece la transferencia en los pedidos: "Transferencia bancaria", "Depósito o transferencia", método "transfer"… */

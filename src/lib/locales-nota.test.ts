@@ -40,3 +40,13 @@ describe("marca off con errores de tipeo", () => {
     expect("compra de pantalón".match(OFF)).toBeNull();
   });
 });
+
+import { isConvenirOrder, isTransferOrder } from "./tiendanube";
+describe("pago a convenir", () => {
+  it("detecta la promo Nación y no las transferencias", () => {
+    expect(isConvenirOrder({ gateway: "offline", gateway_name: "NACION 30% OFF Y HASTA 12 CUOTAS PARA CLIENTES DEL BANCO", payment_details: { method: "custom" } })).toBe(true);
+    expect(isConvenirOrder({ gateway: "offline", gateway_name: "Transferencia - 15% OFF", payment_details: { method: "custom" } })).toBe(false);
+    expect(isTransferOrder({ gateway_name: "Transferencia - 15% OFF" })).toBe(true);
+    expect(isConvenirOrder({ gateway_name: "Personalizado - A convenir" })).toBe(true);
+  });
+});
