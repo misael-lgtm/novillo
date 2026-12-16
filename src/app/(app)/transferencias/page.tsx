@@ -71,7 +71,7 @@ export default async function TransferenciasPage() {
             </div>
             <p className="font-bold">{formatMoney(o.total)}</p>
             {o.phone && (
-              <Link href={`/telefonos/${AUTO_TRANSFER.line}?${new URLSearchParams({ numero: o.phone })}`} className="btn-secondary py-1.5 text-sm">
+              <Link href={`/telefonos/${o.kind === "convenir" ? AUTO_TRANSFER.lineConvenir : AUTO_TRANSFER.line}?${new URLSearchParams({ numero: o.phone })}`} className="btn-secondary py-1.5 text-sm">
                 💬 Escribirle
               </Link>
             )}
