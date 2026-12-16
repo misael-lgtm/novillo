@@ -32,7 +32,7 @@ export default async function TransferenciasPage() {
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-bold">🏦 Transferencias sin confirmar</h1>
-        <p className="text-sm text-stone-500">Pedidos por transferencia todavía pendientes de pago en Tiendanube (últimos 30 días), del más viejo al más nuevo.</p>
+        <p className="text-sm text-stone-500">Pedidos por transferencia (o con pago “A convenir”) todavía pendientes de pago en Tiendanube (últimos 30 días), del más viejo al más nuevo.</p>
       </div>
 
       <div className="grid grid-cols-3 gap-3">
@@ -65,6 +65,7 @@ export default async function TransferenciasPage() {
               <p className="text-xs text-stone-500">
                 {formatDateTime(o.createdAt)} · {o.phone ? formatPhone(o.phone) : "sin celular"}
                 {o.off ? ` · off/${o.off}` : " · web"}
+                {o.kind === "convenir" ? " · 🤝 a convenir" : ""}
                 {sentIds.has(o.id) ? " · 🤖 ya se le escribió" : ""}
               </p>
             </div>

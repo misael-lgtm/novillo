@@ -468,7 +468,15 @@ export type TnPendingTransfer = {
   total: number;
   off: string | null;
   local: "palermo" | "guemes" | null;
+  /** "transferencia" o "convenir" (medio de pago personalizado: "A convenir"). */
+  kind: "transferencia" | "convenir";
 };
+
+/** Medio de pago personalizado "A convenir" (se arregla el pago por WhatsApp). */
+export function isConvenirOrder(o: { gateway?: unknown; gateway_name?: unknown; payment_details?: { method?: unknown } | null }): boolean {
+  const text = [o.gateway_name, o.payment_details?.method, o.gateway].filter((x) => typeof x === "string").join(" ");
+  return /convenir|personalizado/i.test(text);
+}
 
 /** Así aparece la transferencia en los pedidos: "Transferencia bancaria", "Depósito o transferencia", método "transfer"… */
 export function isTransferOrder(o: { gateway?: unknown; gateway_name?: unknown; payment_details?: { method?: unknown } | null }): boolean {
@@ -499,7 +507,8 @@ export async function pendingTransferOrders(fromMs: number, toMs: number): Promi
       for (const o of list) {
         const t = Date.parse(o.created_at ?? "");
         if (!Number.isFinite(t) || t < fromMs || t > toMs) continue;
-        if (o.payment_status !== "pending" || o.status === "cancelled" || !isTransferOrder(o)) continue;
+        const convenir = isConvenirOrder(o);
+        if (o.payment_status !== "pending" || o.status === "cancelled" || !(convenir || isTransferOrder(o))) continue;
         orders.push({
           id: o.id,
           number: o.number ?? null,
@@ -510,6 +519,7 @@ export async function pendingTransferOrders(fromMs: number, toMs: number): Promi
           total: Number(o.total) || 0,
           off: noteText(o).match(OFF_MARK)?.[1] ?? null,
           local: localOf(noteText(o))?.local ?? null,
+          kind: convenir ? "convenir" : "transferencia",
         });
       }
       if (list.length < 200) break;
