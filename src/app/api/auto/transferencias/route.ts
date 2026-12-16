@@ -17,6 +17,16 @@ export async function GET(req: Request) {
   const { data: valid } = await db.rpc("auto_check_key", { p_key: key });
   if (!valid) return Response.json({ error: "clave inválida" }, { status: 401 });
 
+  // Una vez: subir la foto del QR de +Pagos al depósito de fotos (la base lo permite solo para ese archivo).
+  if (params.get("subir_qr") === "1") {
+    const img = await fetch(new URL("/auto/qr-maspagos.png", req.url), { cache: "no-store" });
+    if (!img.ok) return Response.json({ error: `no se pudo leer la foto (${img.status})` }, { status: 502 });
+    const { error } = await db.storage
+      .from("wa-media")
+      .upload(AUTO_TRANSFER.mediaConvenir, await img.arrayBuffer(), { contentType: "image/png", upsert: false });
+    return Response.json({ subido: !error, error: error?.message ?? null });
+  }
+
   // De paso, guardar las ventas del mes frescas para el objetivo (el CRM las lee de la base).
   if (parte !== "mensajes") {
     const month = monthStart();
@@ -51,14 +61,30 @@ export async function GET(req: Request) {
       skipped.push({ order: o.number, reason: "sin celular" });
       continue;
     }
-    const { data, error } = await db.rpc("auto_queue_transfer", {
-      p_key: key,
-      p_order_id: o.id,
-      p_order_number: o.number,
-      p_line: AUTO_TRANSFER.line,
-      p_phone: o.phone,
-      p_body: AUTO_TRANSFER.body,
-    });
+    const body: string = o.kind === "convenir" ? AUTO_TRANSFER.bodyConvenir : AUTO_TRANSFER.body;
+    if (!body) {
+      skipped.push({ order: o.number, reason: "a convenir: falta el mensaje" });
+      continue;
+    }
+    const { data, error } =
+      o.kind === "convenir"
+        ? await db.rpc("auto_queue_convenir", {
+            p_key: key,
+            p_order_id: o.id,
+            p_order_number: o.number,
+            p_line: AUTO_TRANSFER.line,
+            p_phone: o.phone,
+            p_body: body,
+            p_media_path: AUTO_TRANSFER.mediaConvenir,
+          })
+        : await db.rpc("auto_queue_transfer", {
+            p_key: key,
+            p_order_id: o.id,
+            p_order_number: o.number,
+            p_line: AUTO_TRANSFER.line,
+            p_phone: o.phone,
+            p_body: body,
+          });
     if (error) skipped.push({ order: o.number, reason: error.message });
     else if (data) queued.push(o.number ?? o.id);
   }
