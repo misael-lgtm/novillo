@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash",
+      "Read",
+      "Edit",
+      "Write",
+      "Glob",
+      "Grep",
+      "mcp__Supabase__*",
+      "mcp__Claude_Code_Remote__*"
+    ]
+  }
+}
