@@ -72,7 +72,7 @@ export async function GET(req: Request) {
             p_key: key,
             p_order_id: o.id,
             p_order_number: o.number,
-            p_line: AUTO_TRANSFER.line,
+            p_line: AUTO_TRANSFER.lineConvenir,
             p_phone: o.phone,
             p_body: body,
             p_media_path: AUTO_TRANSFER.mediaConvenir,
