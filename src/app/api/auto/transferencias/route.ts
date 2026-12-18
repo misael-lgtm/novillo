@@ -19,11 +19,12 @@ export async function GET(req: Request) {
 
   // Una vez: subir la foto del QR de +Pagos al depósito de fotos (la base lo permite solo para ese archivo).
   if (params.get("subir_qr") === "1") {
-    const img = await fetch(new URL("/auto/qr-maspagos.png", req.url), { cache: "no-store" });
+    const file = AUTO_TRANSFER.mediaConvenir.split("/").pop()!;
+    const img = await fetch(new URL(`/auto/${file}`, req.url), { cache: "no-store" });
     if (!img.ok) return Response.json({ error: `no se pudo leer la foto (${img.status})` }, { status: 502 });
     const { error } = await db.storage
       .from("wa-media")
-      .upload(AUTO_TRANSFER.mediaConvenir, await img.arrayBuffer(), { contentType: "image/png", upsert: false });
+      .upload(AUTO_TRANSFER.mediaConvenir, await img.arrayBuffer(), { contentType: file.endsWith(".png") ? "image/png" : "image/jpeg", upsert: false });
     return Response.json({ subido: !error, error: error?.message ?? null });
   }
 
