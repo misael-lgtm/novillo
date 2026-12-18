@@ -540,6 +540,29 @@ async function tick() {
       }
     }
 
+    // Etiquetas nuevas que piden desde el CRM
+    const { data: news } = await db
+      .from("wa_label_new")
+      .select("id, line, label_id, name, color")
+      .is("done_at", null)
+      .is("error", null)
+      .in("line", LINES)
+      .order("created_at")
+      .limit(5);
+    for (const n of news ?? []) {
+      const sock = sockets.get(n.line);
+      if (!sock?.user) continue;
+      try {
+        await sock.addLabel(sock.user.id, { id: n.label_id, name: n.name, color: n.color, deleted: false });
+        await db.from("wa_labels").upsert({ line: n.line, id: n.label_id, name: n.name, color: n.color, deleted: false }, { onConflict: "line,id" });
+        await db.from("wa_label_new").update({ done_at: new Date().toISOString() }).eq("id", n.id);
+        log(n.line, "etiqueta creada:", n.name);
+      } catch (e) {
+        log(n.line, "no se pudo crear la etiqueta:", e.message);
+        await db.from("wa_label_new").update({ error: String(e.message).slice(0, 300) }).eq("id", n.id);
+      }
+    }
+
     // Bloquear o desbloquear desde el CRM
     const { data: blocks } = await db
       .from("wa_block_ops")
