@@ -211,7 +211,7 @@ export const AUTO_TRANSFER = {
   body: "Hola como va? Te hablo de administracion de Wayfarer vimos que tenes una transferencia pendiente y queriamos saber si la vas a finalizar, mas que nada por que tenemos el producto reservado en la orden y sino tenemos que disponer de el.\nNos podrias confirmar?",
   /** Pedidos con medio de pago personalizado "A convenir". Vacío = todavía no se les escribe. */
   bodyConvenir:
-    "Hola como estas? te habla Fabri de Wayfarer por tu compra con la PROMOCION del BANCO NACION a traves de mas pagos, te paso el QR dejame por aca por favor el cupon de pago una vez realizado.",
+    "Hola como estas? te habla Fabri de Wayfarer por tu compra con la PROMOCION del BANCO NACION a traves de mas pagos, te paso el QR dejame por aca por favor el cupon de pago una vez realizado.\n\n*PARA HACER EL PAGO ESCANEA EL QR E INGRESA EL MONTO QUE TE FIGURA EN LA ORDEN*",
   /** Foto que va con ese mensaje (en el depósito de fotos de WhatsApp; copia en public/auto/qr-maspagos.jpg). */
   mediaConvenir: "out/auto/qr-maspagos.jpg",
   /** Los "A convenir" salen del Teléfono Carritos (+54 9 223 582-0269). */
