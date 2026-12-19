@@ -15,7 +15,7 @@ export async function GoalBar() {
   if (!total.goal) {
     if (!me.is_admin) return null;
     return (
-      <div className="mx-auto max-w-7xl px-4 pt-4">
+      <div className="w-full px-4 pt-4 lg:px-6">
         <Link href="/equipo#objetivos" className="block rounded-xl border border-dashed border-stone-300 px-4 py-2 text-sm text-stone-500 hover:bg-stone-100">
           🎯 Todavía no cargaste el objetivo de {monthLabel(month)}. <span className="font-semibold underline">Cargarlo</span>
         </Link>
@@ -40,7 +40,7 @@ export async function GoalBar() {
   const minePace = mine ? pace(mine, today) : null;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pt-4">
+    <div className="w-full px-4 pt-4 lg:px-6">
       {/* El recuadro del objetivo toma el color del ritmo del equipo (verde / amarillo / rojo); el fondo del CRM queda negro. */}
       <details className={`card group px-4 py-3 ${teamPace ? PACE[teamPace.status].page : ""}`}>
         <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-4 gap-y-2 [&::-webkit-details-marker]:hidden">
