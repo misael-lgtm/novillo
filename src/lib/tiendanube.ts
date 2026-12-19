@@ -771,5 +771,12 @@ export async function orderPaymentProbe(number: number) {
     gateway_link: o.gateway_link,
     payment_details: o.payment_details,
     total: o.total,
+    storefront: o.storefront,
+    // Pistas de en qué local/punto de venta se armó (sin datos personales del cliente).
+    pistas: Object.fromEntries(
+      Object.entries(o)
+        .filter(([k]) => /location|branch|store|pos|seller|user|staff|fulfill|pickup|channel|source|app/i.test(k) && !/customer|billing|contact/i.test(k))
+        .map(([k, v]) => [k, typeof v === "string" ? v.slice(0, 200) : JSON.stringify(v)?.slice(0, 400)]),
+    ),
   }));
 }
