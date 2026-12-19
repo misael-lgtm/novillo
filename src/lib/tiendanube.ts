@@ -685,7 +685,7 @@ export async function productBuyers(opts: { match: RegExp; from: string; to: str
 /** Pedidos de un rango con envío/retiro que coincide (ej. "retiro en local Güemes"): para revisar diferencias de los locales. */
 export async function pickupOrders(opts: { match: RegExp; from: string; to: string; page: number; pages: number }) {
   if (!isConnected()) return null;
-  type Row = { pedido: number | null; fecha: string; nombre: string | null; total: number; pago: string; estado: string; envio: string; nota: string };
+  type Row = { pedido: number | null; fecha: string; nombre: string | null; total: number; pago: string; estado: string; envio: string; nota: string; origen: string };
   const rows: Row[] = [];
   let page = opts.page;
   for (; page < opts.page + opts.pages; page++) {
@@ -715,6 +715,7 @@ export async function pickupOrders(opts: { match: RegExp; from: string; to: stri
         estado: o.status,
         envio: envio.slice(0, 160),
         nota: noteText(o).slice(0, 160),
+        origen: o.storefront || "?",
       });
     }
     if (list.length < 200) return { rows, next: null };
