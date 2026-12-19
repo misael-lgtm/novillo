@@ -21,7 +21,7 @@ export function Nav({ name, isAdmin, shared }: { name: string; isAdmin: boolean;
     <>
       {/* Arriba (compu) */}
       <header className="force-light sticky top-0 z-40 border-b border-stone-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center gap-6 px-4 py-3">
+        <div className="flex w-full items-center gap-6 px-4 py-3 lg:px-6">
           <Link href="/" className="text-lg font-black tracking-tight">
             WAYFARER
           </Link>

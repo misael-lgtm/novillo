@@ -10,7 +10,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-screen pb-20 md:pb-0">
       <Nav name={me.name} isAdmin={me.is_admin} shared={shared} />
       <GoalBar />
-      <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
+      <main className="w-full px-4 py-6 lg:px-6">{children}</main>
       <SaleCelebration />
       <CartAlerts />
     </div>

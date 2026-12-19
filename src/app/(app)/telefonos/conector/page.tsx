@@ -3,7 +3,7 @@ import Link from "next/link";
 /** Instructivo para instalar el conector de WhatsApp en la compu del local (o un Android). */
 export default function ConectorPage() {
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="space-y-5">
       <Link href="/telefonos/carritos" className="text-sm underline">
         ← Volver a Teléfonos
       </Link>
