@@ -1,6 +1,6 @@
 # Wayfarer CRM: know-how para el próximo Claude
 
-Guía corta para arrancar (actualizada al 30/11/2026). El detalle completo está en `docs/HANDOFF.md`, que es el estado al 1/10, y `docs/HANDOFF-ACTUALIZACION.md`, con los cambios de §1 a §45. Leé primero esto y después buscá en esos dos lo que necesites.
+Guía corta para arrancar (actualizada al 20/12/2026). El detalle completo está en `docs/HANDOFF.md`, que es el estado al 1/10, y `docs/HANDOFF-ACTUALIZACION.md`, con los cambios de §1 a §45. Leé primero esto y después buscá en esos dos lo que necesites.
 
 ---
 
@@ -19,10 +19,10 @@ Guía corta para arrancar (actualizada al 30/11/2026). El detalle completo está
 | CRM en producción | https://wayfarer-crm.vercel.app. Se instala como app en el celu (PWA): Chrome → ⋮ → Instalar app |
 | Código | GitHub `misael-lgtm/novillo`. Rama de trabajo `claude/awesome-gauss-1hybhb`; `main` es lo publicado |
 | Hosting | Vercel, proyecto `wayfarer-crm`, región `gru1`, **plan Pro**. Cada merge a `main` se publica solo, en 1 a 3 minutos |
-| Base | Supabase, proyecto `hhjkhhtqueaprjyviufb` (sa-east-1). Se maneja con el **MCP de Supabase**: `execute_sql`, `apply_migration` |
+| Base | Supabase, proyecto `hhjkhhtqueaprjyviufb` (sa-east-1), organización Wayfarer en **plan Pro** desde el 5/12. Se maneja con el **MCP de Supabase**: `execute_sql`, `apply_migration` |
 | Tienda | Tiendanube. El token y el store id viven **solo** en las variables de Vercel (`TIENDANUBE_*`) |
-| WhatsApp | Conector Baileys (`wa-conector/`) corriendo en un **celular Android con Termux**. Atiende 3 líneas: `carritos`, `guemes`, `palermo` |
-| Reloj | `pg_cron` en Supabase. Un solo job, `auto-transferencias`, cada 5 minutos, llama a `/api/auto/transferencias?key=…` |
+| WhatsApp | Conector Baileys **7.1.0** (`wa-conector/`) corriendo en un **celular Android con Termux**. Atiende 3 líneas: `carritos` (+54 9 223 582-0269), `guemes`, `palermo` |
+| Reloj | `pg_cron` en Supabase. Dos jobs: `auto-transferencias`, cada 5 minutos (ventas, transferencias, carritos y promo Nación), y `auto-convenir`, **cada minuto**, liviano, que solo manda el mensaje de la promo Nación (`/api/auto/transferencias?parte=convenir&key=…`) |
 | Cuentas Río | Página suelta `/rio` (`public/rio/index.html`, sin login) para los gastos de un viaje familiar. Usa **otro proyecto de Supabase, `cuentas-rio`** (`ttddwphmlunavnljhohm`), en la misma organización. **No borrar ese proyecto**: la página deja de andar |
 
 **Ojo:** desde el contenedor no hay salida directa a `wayfarer-crm.vercel.app`, porque el proxy lo bloquea. Para pegarle a una ruta del CRM usá **pg_net desde la base**:
@@ -50,7 +50,10 @@ select status_code, content from net._http_response where id = <id>;
 - Si `execute_sql` da timeout, verificá si igual se aplicó antes de reintentar.
 - Prettier a 80 columnas reescribe archivos enteros. No lo corras sobre archivos existentes, o usá `--print-width 160`.
 - **No subas el consumo de Vercel:** nada de crons cada minuto ni de funciones largas seguidas. Así fue como se pausó el sitio el 27/10.
-- **No subas el tráfico de Supabase:** el 25/11 Supabase cortó el servicio ("exceed_egress_quota") porque se pasó del límite de datos del plan **gratis**. El CRM y el conector quedaron sin andar hasta que volvió (el 26/11 ya andaba). La causa principal: las pantallas de chats preguntan cada 3 segundos. La solución preparada es la de avisos en vivo (pendiente 1). Antes de agregar algo que lea seguido de la base, pensalo dos veces.
+- **No subas el tráfico de Supabase:** el 25/11 y el 5/12 Supabase cortó el servicio ("exceed_egress_quota", plan gratis). Misael pasó a **Pro** el 5/12, pero después de pagar la base quedó colgada hasta que **él reinició el proyecto** (Settings → General → Restart project; no hay herramienta para reiniciar desde acá). Ya están activos los **avisos en vivo** (Realtime, `src/lib/live.ts` con `LIVE_READY = true`, migración 0032): las pantallas escuchan cambios en vez de preguntar seguido. Antes de agregar algo que lea seguido de la base, pensalo dos veces.
+- **Si la base no responde** (`select now()` da timeout): mirá `get_project` (estado) y `get_issues`. Si dice ACTIVE_HEALTHY pero no responde, pedile a Misael que reinicie el proyecto.
+- **Archivos de muestra en Storage:** el reloj entra con la clave anónima y no puede subir archivos. Para subir uno (como el QR), se crea una política temporal de insert para `anon` sobre ese nombre exacto, se llama `?subir_qr=1` y se borra la política enseguida.
+- **Permisos:** `.claude/settings.json` del repo permite Bash, archivos y los MCP de Supabase y Remote sin preguntar.
 
 ## 4. Cómo está armado (lo esencial)
 
@@ -60,6 +63,7 @@ select status_code, content from net._http_response where id = <id>;
 - **Modo oscuro por defecto.** En `html.dark` se invierten las paletas (`globals.css`).
   - Para colores que no se tienen que invertir: clases `pace-*` (verde, amarillo y rojo del objetivo), `force-light` (barra de arriba y chats) o colores hex fijos como `bg-[#25D366]`.
 - **Vendedores:** comparten el login `ventas@` y eligen su nombre. Misael entra con su mail y es el **único admin**: carga objetivos, edita Equipo y bloquea.
+- **Ancho completo:** desde el 19/12 el menú, la barra de objetivos y el contenido usan todo el ancho (sin `max-w-7xl`). Misael pidió que no queden espacios vacíos.
 
 ### Ventas y objetivos (lo que más pregunta)
 - Las ventas salen de **Tiendanube**, desde las notas del pedido:
@@ -75,22 +79,32 @@ select status_code, content from net._http_response where id = <id>;
   2. Buscá nombres raros en `off[].offName` y `local[].seller`.
   3. Usá `/api/auto/diagnostico?solo=retiros|compradores|transferencias|productos`. Con `solo=retiros&q=%5E` (regex `^`) trae **todos** los pedidos de un rango con su nota: sirve para buscar notas mal escritas ("of/", "loca/", "guermes", "plermo") que no suman en ningún lado. Se llama en tandas de 3 páginas (`&paginas=3&pagina=1,4,7…`) desde pg_net, guardando los ids en una tabla temporal de `crm_private` que después se borra.
   - Lo típico es una nota mal escrita, un pago pendiente, o que Tiendanube cuenta "por local" todo lo que se retira ahí.
+- **"Revisá las notas" / "órdenes de PDV sin nota" (lo pide seguido):**
+  1. `solo=retiros&q=%5E&desde=AAAA-MM-DD&hasta=AAAA-MM-DD&paginas=3` trae cada pedido con `nota` y `origen` (`pos` = armado en el punto de venta, `mobile`/`store` = web).
+  2. Marcá: `pos` sin nota, notas sin off/local reconocible (por ejemplo solo "fabricio"), y vendedores escritos distinto (`misa` vs `misael`: el CRM los cuenta como dos vendedores).
+  3. **De qué PDV salió:** `solo=pago&n=<número>` devuelve `pistas.fulfillments` con `assigned_location.name`: "Local Guemes", "Local Palermo" o "Deposito Mexico".
+  4. Los cambios de $0 (`local/cambio/g #…`) y los pedidos web sin nota están bien.
+- **Ventas de un local hoy:** del snapshot, `data->'local'` filtrando `local='guemes'` y la fecha en hora de Buenos Aires. Para recalcular antes: `?parte=ventas&todo=1`.
 
 ### WhatsApp (Teléfonos)
 - El conector lee `wa_outbox`, `wa_label_ops` y `wa_block_ops` cada 2 segundos y escribe `wa_messages`, `wa_chats`, `wa_labels` y `wa_blocked`.
 - **Si el conector está apagado:** se ve en `wa_lines.seen_at`, que tiene más de 1 o 2 minutos. Misael lo prende abriendo Termux y corriendo `bash ~/conector.sh`.
+- **Si las líneas quedan en "conectando":** `wa_lines.last_error` tiene el motivo del último corte y `wa_lines.info` la versión de Baileys y de WhatsApp Web que usa. El 6/12 WhatsApp dejó de aceptar Baileys 7.0.0-rc14: se pasó a 7.1.0 y a pedir la versión actual de WhatsApp Web (`fetchLatestWaWebVersion`). Si vuelve a pasar, revisá si salió una versión nueva de `baileys` en npm.
+- Un corte de conexión ("Connection Closed") deja el mensaje en la cola y sale cuando reconecta.
 - **Si cambiás el conector:** regenerá `public/conector/wa-conector.zip` (con Python zipfile: `conector.mjs`, `mensajes.mjs`, `package*.json`, `.env.ejemplo`, `.env` vacío, `iniciar.bat`, `LEEME.txt`). Misael actualiza con una sesión nueva de Termux: `curl -fsSL https://wayfarer-crm.vercel.app/conector/android.sh | bash`.
 - **Automatismos en la base:**
   - Mensaje de **transferencia pendiente**: 30 minutos después de hacer el pedido, desde Güemes, uno por pedido y sin repetir en 24 horas.
   - Mensaje de **carrito abandonado**: apenas entra, desde Carritos, **una sola vez por persona**, nunca a compradores ni a bloqueados.
-  - **Etiquetas automáticas:** "Carrito abandonado" cuando el mensaje dice "carrito armado", y "pauta" para los chats que entran por un anuncio.
+  - Mensaje de **promo Banco Nación** (pago "A convenir"): en Tiendanube el medio se llama "NACION 30% OFF Y HASTA 12 CUOTAS…" (`gateway offline`, `method custom`; lo detecta `isConvenirOrder()`). Sale **a los 3 minutos** desde **Carritos**: primero el texto de Fabri con la aclaración en negrita y, un segundo después, el QR de +Pagos en JPG (`wa-media/out/auto/qr-maspagos.jpg`, copia en `public/auto/`). Uno por pedido, sin repetir en 24 horas y nunca a bloqueados (`auto_queue_convenir`, migraciones 0035, 0036 y 0038; textos en `AUTO_TRANSFER` de `src/lib/config.ts`). En `/transferencias` aparecen con 🤝.
+  - **Etiquetas automáticas:** "Carrito abandonado" cuando el mensaje dice "carrito armado", "pauta" para los chats que entran por un anuncio y **"Promo Nación"** para los que reciben el mensaje del Nación. Esta última necesita que la etiqueta exista en el WhatsApp Business de Carritos: se le pidió a Misael que la cree a mano, y al crearla se etiquetan solos los anteriores (`wa_labels_backfill_nacion`).
+  - **Crear etiquetas desde el CRM:** tabla `wa_label_new`; el conector nuevo la procesa con `addLabel`. Todavía no está probado: la fila de "Promo Nación" quedó cancelada porque Misael la iba a crear a mano.
 - **Respuestas rápidas:** tabla `wa_quick_replies` (se usan con `/atajo` en el chat). Para agregar una, hacé un insert.
 
 ## 5. Reglas de seguridad (no negociables)
 
 - **Nunca** pongas en código ni en archivos: contraseñas, la service key de Supabase (vive solo en el `.env` del conector, en el celu), el client secret de Tiendanube ni la clave del reloj.
   - La clave del reloj vive en `crm_private.secrets` y se usa con un subselect, nunca escrita a mano.
-- No mandes mensajes a clientes fuera de los automatismos ya aprobados: transferencias y carritos.
+- No mandes mensajes a clientes fuera de los automatismos ya aprobados: transferencias, carritos y promo Nación. Las pruebas, al número de Misael (el del pedido #53726).
 - No pongas el mail de Misael en servicios externos.
 - No pongas identificadores de modelo en commits ni en PRs.
 
@@ -102,14 +116,18 @@ select status_code, content from net._http_response where id = <id>;
 - **Cuidado al coordinar:**
   - No dupliquen el reloj: si corren dos, les escribe dos veces a los clientes.
   - El conector depende de las tablas `wa_*`.
-  - Las migraciones siguen la numeración (`0001`–`0032`; acordar rango).
+  - Las migraciones siguen la numeración (`0001`–`0038` al 20/12; acordar rango).
 
-## 7. Pendientes al 30/11/2026
+## 7. Pendientes al 20/12/2026
 
-1. **Avisos en vivo (urgente por el corte de Supabase):** aplicar `supabase/migrations/0032_realtime.sql` (quedó sin aplicar porque Supabase pidió una confirmación que no llegó). Después poner `LIVE_READY = true` en `src/lib/live.ts`. Baja mucho el tráfico de Supabase y el consumo de Vercel.
-2. **Plan de Supabase:** está en Free y ya se pasó una vez del límite. Se le recomendó a Misael pasar a Pro (US$ 25 por mes); no confirmó si lo hizo.
-3. **Notas mal escritas de noviembre** que no suman: #51699 (dice local, es off de Fabricio), #51886 ("guermes"), #52115 y #52319 ("Loca/"), #52535 ("Plermo"). Varios pedidos "KOMMO" sin off/Nombre. Se le pasó la lista a Misael para corregir en Tiendanube. Quedó ofrecido que el CRM tolere esos errores.
-4. **Conjunto Camisa de Lino + Pantalón Tom** (id 383746616 en Tiendanube): creado oculto y con stock 0. Falta que Misael le cargue fotos y stock y lo publique.
-5. **Stock del depósito México** y envío de fotos por talle: la app de Tiendanube necesita el permiso `read_locations` para saber cuál depósito es México.
-6. **Transcripción de audios** (Groq con key o en el navegador) y **notificaciones push** en la app: ofrecidas, sin respuesta.
-7. **Para borrar:** `crm_private.tmp_tom` y `crm_private.tmp_tom2`.
+1. **Etiqueta "Promo Nación":** confirmar que Misael la creó en el WhatsApp de Carritos y que se etiquetaron los chats (`wa_label_ops` con ese `label_id`).
+2. **Notas con `misa`** (#53945, #54050) en vez de `misael`: se le avisó a Misael para que las unifique.
+3. **#54085** (20/12, PDV Güemes, $169.980) quedó sin nota: se le avisó.
+4. **Ofrecido, sin respuesta:**
+   - Que el CRM tome el local del PDV (`fulfillments.assigned_location`) cuando la nota no lo dice.
+   - Que los cambios cuenten solo el monto y no como venta.
+   - Transcripción de audios y notificaciones push.
+5. **Conjunto Camisa de Lino + Pantalón Tom** (id 383746616 en Tiendanube): oculto y con stock 0, falta que Misael cargue fotos y stock.
+6. **Stock del depósito México** y fotos por talle: la app necesita el permiso `read_locations`.
+7. **Unificación con Juani:** invitarlo al Supabase (rol Developer) y después pasar Vercel.
+8. **Para borrar:** `crm_private.tmp_tom` y `crm_private.tmp_tom2`, si siguen.
