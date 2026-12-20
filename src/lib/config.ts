@@ -214,6 +214,8 @@ export const AUTO_TRANSFER = {
     "Hola como estas? te habla Fabri de Wayfarer por tu compra con la PROMOCION del BANCO NACION a traves de mas pagos, te paso el QR dejame por aca por favor el cupon de pago una vez realizado.\n\n*PARA HACER EL PAGO ESCANEA EL QR E INGRESA EL MONTO QUE TE FIGURA EN LA ORDEN*",
   /** Foto que va con ese mensaje (en el depósito de fotos de WhatsApp; copia en public/auto/qr-maspagos.jpg). */
   mediaConvenir: "out/auto/qr-maspagos.jpg",
+  /** A los "A convenir" (promo Nación) se les escribe a los 3 minutos del pedido (el reloj de esto corre cada minuto). */
+  afterMinutesConvenir: 3,
   /** Los "A convenir" salen del Teléfono Carritos (+54 9 223 582-0269). */
   lineConvenir: "carritos",
 } as const;

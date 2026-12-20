@@ -29,7 +29,7 @@ export async function GET(req: Request) {
   }
 
   // De paso, guardar las ventas del mes frescas para el objetivo (el CRM las lee de la base).
-  if (parte !== "mensajes") {
+  if (parte !== "mensajes" && parte !== "convenir") {
     const month = monthStart();
     // Liviano: casi siempre se leen solo los pedidos que cambiaron desde la última vez (con unos minutos de margen)
     // y se mezclan con lo guardado. Una vez por hora (o si hace mucho que no se guardaba) se relee el mes entero.
@@ -51,13 +51,19 @@ export async function GET(req: Request) {
   }
 
   const now = Date.now();
-  const res = await pendingTransferOrders(now - AUTO_TRANSFER.untilMinutes * 60_000, now - AUTO_TRANSFER.afterMinutes * 60_000);
+  // "convenir" (cada minuto): solo los pedidos con la promo Nación, a los 3 minutos. El resto espera su tiempo.
+  const onlyConvenir = parte === "convenir";
+  const res = await pendingTransferOrders(now - AUTO_TRANSFER.untilMinutes * 60_000, now - AUTO_TRANSFER.afterMinutesConvenir * 60_000);
   if (!res) return Response.json({ error: "la tienda no está conectada" });
   if (!res.ok) return Response.json({ error: res.error }, { status: 502 });
+  const transferUntil = now - AUTO_TRANSFER.afterMinutes * 60_000;
+  const orders = res.orders.filter((o) =>
+    o.kind === "convenir" ? true : !onlyConvenir && Date.parse(o.createdAt) <= transferUntil,
+  );
 
   const queued: number[] = [];
   const skipped: { order: number | null; reason: string }[] = [];
-  for (const o of res.orders) {
+  for (const o of orders) {
     if (!o.phone) {
       skipped.push({ order: o.number, reason: "sin celular" });
       continue;
@@ -89,10 +95,10 @@ export async function GET(req: Request) {
     if (error) skipped.push({ order: o.number, reason: error.message });
     else if (data) queued.push(o.number ?? o.id);
   }
-  const carritos = await queueCarts(db, key);
+  const carritos = onlyConvenir ? [] : await queueCarts(db, key);
 
   return Response.json(
-    { pendientes: res.orders.length, mandados: queued, salteados: skipped, carritos },
+    { pendientes: orders.length, mandados: queued, salteados: skipped, carritos },
     { headers: { "cache-control": "no-store" } },
   );
 }
